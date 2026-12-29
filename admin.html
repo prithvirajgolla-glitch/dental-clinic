@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Edit the clinic site</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 <style>
   main { max-width: 760px; padding: 2rem 0 7rem; }
   h1 { font-size: 2rem; margin-bottom: 1rem; }
   h2 { font-size: 1.5rem; margin: 2.5rem 0 1rem; }
   label { display: block; font-weight: 600; margin-bottom: 1rem; }
-  input, textarea { display: block; width: 100%; margin-top: .3rem; padding: .65rem .75rem; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid #7f9c94; border-radius: 8px; }
+  input, textarea { display: block; width: 100%; margin-top: .3rem; padding: .65rem .75rem; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid #9c8372; border-radius: 8px; }
   textarea { min-height: 5.5rem; resize: vertical; }
-  button { font: inherit; font-weight: 600; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--pine); background: transparent; color: var(--pine); cursor: pointer; }
-  button.main { background: var(--pine); color: #fff; }
+  button { font: inherit; font-weight: 600; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--cocoa); background: transparent; color: var(--cocoa); cursor: pointer; }
+  button.main { background: var(--cocoa); color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
-  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--honey); outline-offset: 2px; }
   .item { border-top: 1px solid var(--line); padding: 1.25rem 0; }
   .row { display: flex; flex-wrap: wrap; gap: .6rem; }
-  .signin { background: var(--mint); padding: 1.5rem; border-radius: 12px; }
+  .signin { background: var(--tint); padding: 1.5rem; border-radius: 12px; }
   .bar { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid var(--line); padding: .8rem 0; }
   .bar .wrap { max-width: 760px; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
   #status { flex: 1 1 14rem; margin: 0; }
@@ -44,15 +44,18 @@
 </div></div>
 
 <script src="content.js"></script>
+<script src="faq.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const LISTS = {
   services: { title: "Services", one: "service", fields: ["name", "description", "price"] },
   hours: { title: "Opening hours", one: "row", fields: ["day", "time"] },
-  team: { title: "Team", one: "person", fields: ["name", "role", "bio"] }
+  team: { title: "Team", one: "person", fields: ["name", "role", "bio"] },
+  faq: { title: "Common questions", one: "question", fields: ["question", "answer"] }
 };
-const LONG = ["intro", "about", "description", "bio"];
+const LONG = ["intro", "about", "description", "bio", "answer"];
 const LABELS = { notice: "Notice at the top of the page (leave empty to hide)", price: "Price (optional)" };
+const starterFaq = window.SITE.faq;
 let data = window.SITE, sha = null, auth = null, dirty = false;
 const say = (text) => { $("status").textContent = text; };
 const changed = () => { dirty = true; say(auth ? "You have unpublished changes." : "Sign in to publish your changes."); };
@@ -127,6 +130,7 @@ $("signin").addEventListener("submit", async (e) => {
     const file = await github("GET");
     const text = decode(file.content);
     data = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    data.faq = data.faq || starterFaq;
     sha = file.sha; dirty = false;
     $("token").value = ""; $("signin").hidden = true; $("save").disabled = false;
     draw(); say("Signed in. Edit below, then publish.");

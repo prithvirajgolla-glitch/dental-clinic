@@ -1,24 +1,26 @@
-// Fills the page from content.js. You should not need to edit this file.
+// Fills the page from content.js and faq.js. You should not need to edit this file.
 (function () {
-  const { clinic, services, hours, team } = window.SITE;
+  const { clinic, services, hours, team, faq } = window.SITE;
   const $ = (id) => document.getElementById(id);
+  const all = (sel, fn) => document.querySelectorAll(sel).forEach(fn);
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
     if (cls) node.className = cls;
     return node;
   };
+  const place = encodeURIComponent(clinic.address);
 
   document.title = clinic.name;
-  document.querySelectorAll("[data-text]").forEach((n) => { n.textContent = clinic[n.dataset.text] || ""; });
-  document.querySelectorAll("[data-phone]").forEach((n) => {
+  all("[data-text]", (n) => { n.textContent = clinic[n.dataset.text] || ""; });
+  all("[data-phone]", (n) => {
     n.textContent = "Call " + clinic.phone;
     n.href = "tel:" + clinic.phone.replace(/[^\d+]/g, "");
   });
+  all("[data-directions]", (n) => { n.href = "https://www.google.com/maps/dir/?api=1&destination=" + place; });
+  $("map").src = "https://www.google.com/maps?output=embed&q=" + place;
   $("email").textContent = clinic.email;
   $("email").href = "mailto:" + clinic.email;
-  $("map").textContent = clinic.address;
-  $("map").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(clinic.address);
   if (clinic.notice) { $("notice").textContent = clinic.notice; $("notice").hidden = false; }
 
   services.forEach((s) => {
@@ -28,26 +30,23 @@
     $("service-list").append(li);
   });
   team.forEach((t) => {
-    const li = el("li");
-    li.append(el("h3", t.name), el("p", t.role, "role"), el("p", t.bio));
+    const li = el("li"), text = el("div");
+    const words = t.name.replace(/^dr\.?\s+/i, "").replace(/,.*$/, "").split(/\s+/).filter(Boolean);
+    const initials = el("span", words.map((w) => w[0]).filter((c, i, a) => i === 0 || i === a.length - 1).join("").toUpperCase(), "initials");
+    initials.setAttribute("aria-hidden", "true");
+    text.append(el("h3", t.name), el("p", t.role, "role"), el("p", t.bio));
+    li.append(initials, text);
     $("team-list").append(li);
   });
+  faq.forEach((f) => {
+    const d = el("details");
+    d.append(el("summary", f.question), el("p", f.answer));
+    $("faq-list").append(d);
+  });
+  if (!faq.length) all("[data-faq]", (n) => { n.hidden = true; });
   hours.forEach((h) => {
     const row = el("div");
     row.append(el("dt", h.day), el("dd", h.time));
     $("hours").append(row);
-  });
-
-  // Decorative dental arch: 14 teeth along a curve, one highlighted.
-  const widths = [46, 46, 38, 36, 34, 32, 38, 38, 32, 34, 36, 38, 46, 46];
-  widths.forEach((w, i) => {
-    const a = Math.PI * (1 + (i + 0.5) / widths.length);
-    const x = 200 + 160 * Math.cos(a), y = 290 + 245 * Math.sin(a);
-    const turn = Math.atan2(245 * Math.cos(a), -160 * Math.sin(a)) * 180 / Math.PI;
-    const r = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    const attrs = { x: x - w / 2, y: y - 25, width: w, height: 50, rx: 14, transform: `rotate(${turn} ${x} ${y})` };
-    for (const k in attrs) r.setAttribute(k, attrs[k]);
-    if (i === 9) r.setAttribute("class", "mark");
-    $("arch").append(r);
   });
 })();
