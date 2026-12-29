@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edit the clinic site</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+  main { max-width: 760px; padding: 2rem 0 7rem; }
+  h1 { font-size: 2rem; margin-bottom: 1rem; }
+  h2 { font-size: 1.5rem; margin: 2.5rem 0 1rem; }
+  label { display: block; font-weight: 600; margin-bottom: 1rem; }
+  input, textarea { display: block; width: 100%; margin-top: .3rem; padding: .65rem .75rem; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid #7f9c94; border-radius: 8px; }
+  textarea { min-height: 5.5rem; resize: vertical; }
+  button { font: inherit; font-weight: 600; padding: .6rem 1rem; border-radius: 8px; border: 1px solid var(--pine); background: transparent; color: var(--pine); cursor: pointer; }
+  button.main { background: var(--pine); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+  .item { border-top: 1px solid var(--line); padding: 1.25rem 0; }
+  .row { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .signin { background: var(--mint); padding: 1.5rem; border-radius: 12px; }
+  .bar { position: fixed; inset: auto 0 0; background: #fff; border-top: 1px solid var(--line); padding: .8rem 0; }
+  .bar .wrap { max-width: 760px; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; }
+  #status { flex: 1 1 14rem; margin: 0; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Edit the clinic site</h1>
+  <form class="signin" id="signin">
+    <p>Sign in with your GitHub access key to publish changes. The key is kept only until you close or reload this page.</p>
+    <label>GitHub username or organization <input id="owner" required autocomplete="off"></label>
+    <label>Repository name <input id="repo" required autocomplete="off"></label>
+    <label>Access key <input id="token" type="password" required autocomplete="off"></label>
+    <button class="main">Sign in</button>
+  </form>
+  <form id="editor"></form>
+</main>
+<div class="bar"><div class="wrap">
+  <p id="status" role="status">Sign in to publish. You can try the form first.</p>
+  <button type="button" id="download">Download copy</button>
+  <button type="button" class="main" id="save" disabled>Publish changes</button>
+</div></div>
+
+<script src="content.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LISTS = {
+  services: { title: "Services", one: "service", fields: ["name", "description", "price"] },
+  hours: { title: "Opening hours", one: "row", fields: ["day", "time"] },
+  team: { title: "Team", one: "person", fields: ["name", "role", "bio"] }
+};
+const LONG = ["intro", "about", "description", "bio"];
+const LABELS = { notice: "Notice at the top of the page (leave empty to hide)", price: "Price (optional)" };
+let data = window.SITE, sha = null, auth = null, dirty = false;
+const say = (text) => { $("status").textContent = text; };
+const changed = () => { dirty = true; say(auth ? "You have unpublished changes." : "Sign in to publish your changes."); };
+
+function field(obj, key) {
+  const label = document.createElement("label");
+  label.textContent = LABELS[key] || key[0].toUpperCase() + key.slice(1);
+  const input = document.createElement(LONG.includes(key) ? "textarea" : "input");
+  input.value = obj[key] || "";
+  input.addEventListener("input", () => { obj[key] = input.value; changed(); });
+  label.append(input);
+  return label;
+}
+function button(text, action, off) {
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = text; b.disabled = !!off;
+  b.addEventListener("click", () => { action(); changed(); draw(); });
+  return b;
+}
+function heading(text) { const h = document.createElement("h2"); h.textContent = text; return h; }
+
+function draw() {
+  const form = $("editor");
+  form.replaceChildren(heading("Clinic details"), ...Object.keys(data.clinic).map((k) => field(data.clinic, k)));
+  for (const [key, spec] of Object.entries(LISTS)) {
+    const list = data[key];
+    form.append(heading(spec.title));
+    list.forEach((item, i) => {
+      const box = document.createElement("div"); box.className = "item";
+      const row = document.createElement("div"); row.className = "row";
+      row.append(
+        button("Move up", () => list.splice(i - 1, 0, list.splice(i, 1)[0]), i === 0),
+        button("Move down", () => list.splice(i + 1, 0, list.splice(i, 1)[0]), i === list.length - 1),
+        button("Remove", () => list.splice(i, 1))
+      );
+      box.append(...spec.fields.map((f) => field(item, f)), row);
+      form.append(box);
+    });
+    form.append(button("Add " + spec.one, () => list.push(Object.fromEntries(spec.fields.map((f) => [f, ""])))));
+  }
+}
+
+const fileText = () =>
+  "// All the words on the site live here. The admin page rewrites this file when you save.\nwindow.SITE = " +
+  JSON.stringify(data, null, 2) + ";\n";
+const encode = (text) => btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
+const decode = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+
+async function github(method, body) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(auth.owner)}/${encodeURIComponent(auth.repo)}/contents/content.js`;
+  const res = await fetch(url, {
+    method, cache: "no-store", body: body && JSON.stringify(body),
+    headers: { Authorization: "Bearer " + auth.token, Accept: "application/vnd.github+json" }
+  });
+  if (res.ok) return res.json();
+  const why = {
+    401: "GitHub did not accept that access key. It may have expired.",
+    403: "That key cannot change this repository. It needs Contents: Read and write.",
+    404: "Could not find content.js there. Check the username, repository and key.",
+    409: "Someone else published since you signed in. Download a copy, reload, and redo your edit."
+  };
+  throw new Error(why[res.status] || "GitHub returned an error (" + res.status + "). Try again.");
+}
+const explain = (e) => say(e instanceof TypeError ? "Could not reach GitHub. Check your connection and try again." : e.message);
+
+$("signin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (dirty && !confirm("Signing in loads the published version and replaces the edits you just made. Continue?")) return;
+  auth = { owner: $("owner").value.trim(), repo: $("repo").value.trim(), token: $("token").value.trim() };
+  say("Signing in…");
+  try {
+    const file = await github("GET");
+    const text = decode(file.content);
+    data = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    sha = file.sha; dirty = false;
+    $("token").value = ""; $("signin").hidden = true; $("save").disabled = false;
+    draw(); say("Signed in. Edit below, then publish.");
+  } catch (err) { auth = null; explain(err); }
+});
+
+$("save").addEventListener("click", async () => {
+  $("save").disabled = true; say("Publishing…");
+  const text = fileText();
+  try {
+    const out = await github("PUT", { message: "Update site content", content: encode(text), sha });
+    sha = out.content.sha; dirty = text !== fileText();
+    say("Published. The site updates in a minute or two.");
+  } catch (err) { explain(err); }
+  $("save").disabled = false;
+});
+
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([fileText()], { type: "text/javascript" }));
+  a.download = "content.js"; a.click();
+});
+addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+
+if (location.hostname.endsWith(".github.io")) {
+  $("owner").value = location.hostname.split(".")[0];
+  $("repo").value = location.pathname.split("/").filter((p) => p && !p.endsWith(".html"))[0] || location.hostname;
+}
+draw();
+</script>
+</body>
+</html>
