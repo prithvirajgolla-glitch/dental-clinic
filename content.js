@@ -1,7 +1,7 @@
 // All the words on the site live here. The admin page rewrites this file when you save.
 window.SITE = {
   "clinic": {
-    "name": "Harsha Dental Clinic",
+    "name": "Harsha Dental & Implant Centre",
     "headline": "Dental care for the whole family, close to home.",
     "intro": "We provide gentle, thorough dental care for children, adults and seniors, from routine cleanings to crowns and root canals. At your first visit, we'll examine your teeth, listen to your concerns, and explain your options clearly before any treatment begins.",
     "about": "Harsha is a dental practice in Karmanghat offering everyday preventive care and tooth replacement in one place. Our services include exams, professional cleanings, gum care, fluoride treatments, sealants and dental implants. We believe healthy teeth start with good habits, so we'll also show you simple ways to care for your smile at home. If you have a missing tooth, we'll talk through whether an implant is right for you and what other options you have.",
